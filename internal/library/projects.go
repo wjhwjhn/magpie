@@ -288,14 +288,15 @@ func (l *Library) syncFolder(p *Project, res *Result, hubs map[string]*Server) {
 	})
 	for _, e := range entries {
 		name := want[e]
-		switch err := p.place(e, name, copies[e], as[e], guard, l.libHash); {
+		abs := filepath.Join(p.Dir, filepath.FromSlash(e))
+		switch err := p.place(e, name, copies[e], as[e], guard, l.libHash, l.untouched[abs]); {
 		case err == nil:
 			placed = append(placed, e)
 		case errors.Is(err, errForeign):
 			fail(name, fmt.Errorf("%s is in the project already and isn't magpie's: it's left as it is", e))
 		default:
 			fail(name, err)
-			if ours(filepath.Join(p.Dir, filepath.FromSlash(e)), name) {
+			if ours(abs, name) {
 				placed = append(placed, e)
 			}
 		}
@@ -339,7 +340,7 @@ var errForeign = errors.New("not magpie's")
 // place puts a skill at e in the project: a link to the library's, or a
 // copy made again whenever the library's differs from it. Given a name it
 // is a copy whose SKILL.md names it so (copyInAs).
-func (p *Project) place(e, name string, asCopy bool, named string, guard *folderGuard, libHash func(string) string) error {
+func (p *Project) place(e, name string, asCopy bool, named string, guard *folderGuard, libHash func(string) string, untouched bool) error {
 	asCopy = asCopy || named != ""
 	abs := filepath.Join(p.Dir, filepath.FromSlash(e))
 	// the entry is magpie's own link to the library: the folder it is in
@@ -365,7 +366,7 @@ func (p *Project) place(e, name string, asCopy bool, named string, guard *folder
 			if !ok || !m.isOurs(name) {
 				return errForeign
 			}
-			current, err := copyHoldsWithMark(abs, libHash(name), named, false, m, true)
+			current, err := copyHoldsWithMark(abs, libHash(name), named, untouched, m, true)
 			if err != nil {
 				return err
 			}
